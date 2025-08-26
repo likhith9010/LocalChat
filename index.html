@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LocalChat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* A more pleasant background color for the whole page */
+        body {
+            background-color: #f0f4f8; /* A light, cool gray */
+        }
+        /* Custom scrollbar for a cleaner look */
+        #chat-box::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chat-box::-webkit-scrollbar-track {
+            background: #e5e7eb; /* light gray track */
+        }
+        #chat-box::-webkit-scrollbar-thumb {
+            background: #9ca3af; /* darker gray thumb */
+            border-radius: 4px;
+        }
+        #chat-box::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+        /* Styling for the message bubbles */
+        .message {
+            padding: 0.75rem 1rem;
+            border-radius: 1.5rem; /* more rounded bubbles */
+            max-width: 75%;
+            line-height: 1.5;
+        }
+        .message-user {
+            background-color: #3b82f6; /* A nice blue for the user */
+            color: white;
+            border-bottom-right-radius: 0.5rem; /* "Tailed" bubble effect */
+            align-self: flex-end; /* Aligns user messages to the right */
+        }
+        .message-bot {
+            background-color: #e5e7eb; /* A light gray for the bot */
+            color: #1f2937;
+            border-bottom-left-radius: 0.5rem; /* "Tailed" bubble effect */
+            align-self: flex-start; /* Aligns bot messages to the left */
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center h-screen p-4">
+
+    <!-- Main chat container, made bigger and more central -->
+    <div class="flex flex-col w-full max-w-4xl h-full max-h-[95vh] bg-white rounded-2xl shadow-2xl">
+        
+        <!-- Header with "Gemma" on the left -->
+        <div class="p-4 border-b flex items-center">
+            <h1 class="text-xl font-bold text-gray-800">Gemma</h1>
+            <span class="ml-2 text-xs font-medium bg-green-100 text-green-800 py-0.5 px-2 rounded-full">3:4b</span>
+        </div>
+
+        <!-- Chat messages area, now the main focus -->
+        <div id="chat-box" class="flex-1 p-6 overflow-y-auto flex flex-col space-y-4">
+            <!-- Messages will be dynamically added here -->
+        </div>
+        <!-- Input area at the bottom -->
+        <div class="p-4 border-t bg-slate-50">
+            
+            <!-- Image preview area -->
+            <div id="image-preview-container" class="hidden items-center space-x-2 mb-2 p-2 bg-gray-200 rounded-lg">
+                <img id="image-preview" src="" class="h-12 w-12 object-cover rounded-md" />
+                <span id="image-name" class="text-sm text-gray-600"></span>
+                <button id="remove-image-btn" class="text-red-500 hover:text-red-700 font-bold text-xl">&times;</button>
+            </div>
+
+            <div class="flex items-center bg-white border border-gray-300 rounded-full p-1">
+                <!-- Attach file button -->
+                <button id="attach-btn" class="text-gray-500 hover:text-blue-600 p-2 rounded-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5">
+                        <path fill-rule="evenodd" d="M15.621 4.379a3 3 0 00-4.242 0l-7 7a3 3 0 004.241 4.243h.001l.497-.5a.75.75 0 011.064 1.057l-.498.501-.002.002a4.5 4.5 0 01-6.364-6.364l7-7a4.5 4.5 0 016.368 6.36l-3.455 3.553A2.625 2.625 0 119.52 9.52l3.45-3.451a.75.75 0 111.061 1.06l-3.45 3.452a1.125 1.125 0 001.59 1.591l3.455-3.553a3 3 0 000-4.242z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <!-- This hidden input will be triggered by the button -->
+                <input type="file" id="file-input" class="hidden" accept="image/*" />
+
+                <input type="text" id="chat-input" class="flex-1 p-2 bg-transparent focus:outline-none" placeholder="Type your message here...">
+                <button id="send-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold p-2 rounded-full w-10 h-10 flex items-center justify-center transition-transform hover:scale-110">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5">
+                        <path d="M3.105 2.289a.75.75 0 00-.826.95l1.414 4.949a.75.75 0 00.95.826L11.25 9.25v1.5L4.643 11.98a.75.75 0 00-.95.826l-1.414 4.949a.75.75 0 00.826.95 28.896 28.896 0 0015.293-7.154.75.75 0 000-1.115A28.897 28.897 0 003.105 2.289z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    
+    <script>
+        // Get references to all our HTML elements
+        const chatBox = document.getElementById('chat-box');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const attachBtn = document.getElementById('attach-btn');
+        const fileInput = document.getElementById('file-input');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const imageName = document.getElementById('image-name');
+        const removeImageBtn = document.getElementById('remove-image-btn');
+
+        // This variable will hold the base64 string of the selected image
+        let attachedImageBase64 = null;
+
+        // --- Event Listeners for Image Handling ---
+
+        // 1. When the paperclip button is clicked, trigger the hidden file input
+        attachBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // 2. When a file is selected in the file input
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            // 3. When the reader finishes, convert the file to a base64 string
+            reader.onloadend = () => {
+                attachedImageBase64 = reader.result.split(',')[1]; // Get only the base64 part
+                imagePreview.src = reader.result; // Show the image preview
+                imageName.textContent = file.name; // Show the file name
+                imagePreviewContainer.classList.remove('hidden'); // Make the preview visible
+                imagePreviewContainer.classList.add('flex');
+            };
+            reader.readAsDataURL(file); // Start reading the file
+        });
+
+        // 4. When the 'x' button on the preview is clicked, clear the image
+        removeImageBtn.addEventListener('click', () => {
+            attachedImageBase64 = null;
+            fileInput.value = ''; // Reset the file input
+            imagePreviewContainer.classList.add('hidden');
+            imagePreviewContainer.classList.remove('flex');
+        });
+
+
+        // --- Core Chat Functions ---
+
+        const addMessage = (sender, text) => {
+            const messageElem = document.createElement('div');
+            messageElem.className = `message message-${sender}`;
+            messageElem.innerText = text;
+            chatBox.appendChild(messageElem);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return messageElem;
+        };
+
+        const sendMessage = async () => {
+            const userMessage = chatInput.value.trim();
+            if (!userMessage && !attachedImageBase64) return; // Don't send if both are empty
+
+            addMessage('user', userMessage);
+            chatInput.value = '';
+
+            // Create a placeholder for the bot's response
+            const botMessageElem = addMessage('bot', '');
+            
+            try {
+                // 5. Update the payload to include the image data
+                const payload = {
+                    message: userMessage,
+                    image: attachedImageBase64 // This will be null if no image is attached
+                };
+
+                const response = await fetch('http://localhost:5000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let botResponse = '';
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    const chunk = decoder.decode(value, { stream: true });
+                    botResponse += chunk;
+                    botMessageElem.innerText = botResponse;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }
+
+            } catch (error) {
+                botMessageElem.innerText = 'Error: Could not connect to the server.';
+            } finally {
+                // Clear the image after sending
+                removeImageBtn.click();
+            }
+        };
+
+        sendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+    </script>
+
+</body>
+</html>
